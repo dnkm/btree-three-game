@@ -1,0 +1,14 @@
+body {
+  margin: 0;
+  overflow: hidden;
+}
+
+#score {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  color: white;
+  font-family: sans-serif;
+  font-size: 24px;
+  z-index: 10;
+}
