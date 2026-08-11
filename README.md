@@ -1,125 +1,126 @@
-# 🎮 Three.js Dodge Game — A Beginner's Tutorial
+# 🎮 Three.js Dodge Game — A Step-by-Step Tutorial
 
-Welcome! This is a tiny 3D game built with [Three.js](https://threejs.org/), a JavaScript library that makes it possible to draw and animate 3D graphics in a web browser using WebGL.
+Welcome! This tutorial builds a tiny 3D dodge game with [Three.js](https://threejs.org/), a JavaScript library for drawing and animating 3D graphics in the browser using WebGL — one small piece at a time.
 
-You already know JavaScript — this tutorial doesn't assume any prior 3D or game-dev experience. By the end, you'll understand every line of [`src/main.js`](src/main.js), and you'll know enough to start changing and breaking (and fixing!) the game yourself.
+You already know JavaScript. You've never touched Three.js. That's exactly who this is for.
 
-**The game:** you control a green cube that can move left and right. Red enemy cubes spawn at the far end of the floor and slide toward you. Every time your cube touches one, it disappears and your score goes up.
+**The end result:** you control a green cube that moves left/right. Red enemy cubes spawn and slide toward you. Touch one and it disappears; your score goes up.
+
+## How this tutorial works
+
+Each chapter adds **one concept** to `src/main.js`. After every chapter you'll run the game and *see or test* the thing you just added, before moving on. Don't skip ahead — each chapter assumes the previous one's code is already in place.
+
+A few habits worth building as you go:
+
+- **Commit after each chapter.** Once a chapter's "test it" step works, run `git add -A && git commit -m "Chapter N: ..."`. If chapter N+1 breaks something, you can always look back at (or revert to) a working state.
+- **Keep the dev server running** the whole time (`pnpm dev`) — it hot-reloads on save, so you rarely need to manually refresh.
+- **Read the errors.** If the page goes blank, open the browser console (F12 or Cmd+Opt+I) first — Three.js usually tells you exactly what's wrong.
+
+## Prerequisites
+
+- **Node.js** 18+. Check with `node -v`.
+- **pnpm** (this project uses it — `npm install -g pnpm` if you don't have it. Plain `npm` also works, just swap the commands).
+- A code editor (VS Code recommended) and a modern browser.
+- No 3D math or game-engine knowledge required — Three.js hides almost all of it.
 
 ---
 
 ## Table of contents
 
-1. [What you need before starting](#1-what-you-need-before-starting)
-2. [Getting the project running](#2-getting-the-project-running)
-3. [The big picture: how a Three.js scene works](#3-the-big-picture-how-a-threejs-scene-works)
-4. [Walking through the code](#4-walking-through-the-code)
-5. [Try it yourself: exercises](#5-try-it-yourself-exercises)
-6. [Common errors and how to fix them](#6-common-errors-and-how-to-fix-them)
-7. [Glossary](#7-glossary)
-8. [Where to go next](#8-where-to-go-next)
+1. [Three.js setup](#chapter-1--threejs-setup)
+2. [Scene / camera / renderer](#chapter-2--scene--camera--renderer)
+3. [Geometry + materials](#chapter-3--geometry--materials)
+4. [Lighting](#chapter-4--lighting)
+5. [Animation loop](#chapter-5--animation-loop)
+6. [Keyboard input](#chapter-6--keyboard-input)
+7. [Object movement](#chapter-7--object-movement)
+8. [Collision detection](#chapter-8--collision-detection)
+9. [Spawning objects](#chapter-9--spawning-objects)
+10. [Game state / score](#chapter-10--game-state--score)
+11. [Basic cleanup](#chapter-11--basic-cleanup)
+
+Then: [exercises](#-going-further), [troubleshooting](#-troubleshooting), [glossary](#-glossary).
 
 ---
 
-## 1. What you need before starting
+## Chapter 1 — Three.js setup
 
-- **Node.js** installed (version 18 or newer). Check with:
-  ```bash
-  node -v
-  ```
-  If that fails, download it from [nodejs.org](https://nodejs.org/).
-- A **package manager**. This project uses [pnpm](https://pnpm.io/), but `npm` works too if you swap the commands below.
-- A code editor (VS Code is a great choice).
-- A modern browser (Chrome, Firefox, Edge — anything with WebGL support, which is basically everything).
-
-You do **not** need to know any 3D math, graphics theory, or game engines. Three.js hides almost all of that from you.
-
----
-
-## 2. Getting the project running
-
-Clone the repo and install dependencies:
+Let's scaffold the project and get Three.js loaded — nothing on screen yet, just proving the pipeline works.
 
 ```bash
-git clone https://github.com/<your-username>/three-game.git
-cd three-game
-pnpm install
+mkdir three-game && cd three-game
+pnpm init
+pnpm add three
+pnpm add -D vite
 ```
 
-Start the dev server:
+Create **`index.html`** in the project root:
 
-```bash
-pnpm dev
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Three.js Game</title>
+  </head>
+
+  <body>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
 ```
 
-Vite (the build tool this project uses) will print a local URL, usually `http://localhost:5173`. Open it in your browser. You should see a dark screen with a floor, a green cube, and red cubes sliding toward you.
+Create **`src/style.css`**:
 
-Use the **← and → arrow keys** to dodge them.
-
-> Every time you save a file, the page automatically reloads with your changes. This is called **hot reloading** — no need to manually refresh.
-
----
-
-## 3. The big picture: how a Three.js scene works
-
-Every Three.js app, no matter how complex, is built from the same four ingredients:
-
-| Concept | What it is | Real-world analogy |
-|---|---|---|
-| **Scene** | A container that holds every 3D object in your world | A movie set |
-| **Camera** | Defines what part of the scene is visible, and from where | A camera on that set |
-| **Renderer** | Draws (“renders”) the scene, as seen by the camera, onto a `<canvas>` element | The projector showing the film |
-| **Objects (Meshes)** | The actual 3D shapes — cubes, spheres, floors, characters | The actors and props |
-
-A **mesh** itself is made of two things:
-
-- **Geometry** — the *shape* (e.g. a box, a sphere, a flat plane). Just points and triangles in 3D space.
-- **Material** — the *surface look* (color, shininess, whether it reacts to light).
-
-```
-Mesh = Geometry (shape) + Material (appearance)
+```css
+body {
+  margin: 0;
+  overflow: hidden;
+}
 ```
 
-To actually see anything, you also need:
-
-- **Lights** — without a light source, most materials render pure black.
-- **A render loop** — a function that runs ~60 times per second, updates positions, and redraws the scene. Games are really just "update, draw, repeat" really fast.
-
-Coordinates in Three.js are `(x, y, z)`:
-- **x** → left (−) / right (+)
-- **y** → down (−) / up (+)
-- **z** → into the screen (−) / out of the screen, toward the camera (+)
-
-Keep that in your head — you'll see `.position.x`, `.position.y`, `.position.z` everywhere.
-
----
-
-## 4. Walking through the code
-
-Open [`src/main.js`](src/main.js). We'll go through it top to bottom conceptually (the actual file order jumps around a little, which is normal — JavaScript hoists `function` declarations, so a function can be *called* before it's *defined* in the file).
-
-### 4.1 Imports
+Create **`src/main.js`**:
 
 ```js
 import * as THREE from "three";
 import "./style.css";
+
+console.log("Three.js is loaded:", THREE.REVISION);
 ```
 
-`THREE` is the entire Three.js library — every class you'll use (`THREE.Scene`, `THREE.Mesh`, etc.) lives on this object. The CSS import just makes sure our stylesheet is bundled by Vite.
+Add scripts to **`package.json`**:
 
-### 4.2 The scene, clock, camera, and renderer
+```json
+"scripts": {
+  "dev": "vite",
+  "build": "vite build",
+  "preview": "vite preview"
+}
+```
+
+**Test it:** run `pnpm dev`, open the printed URL (usually `http://localhost:5173`), and open the browser console. You should see something like `Three.js is loaded: 185`. A blank white page is expected — we haven't drawn anything yet, we've just confirmed the library is installed and importable.
+
+---
+
+## Chapter 2 — Scene / camera / renderer
+
+Every Three.js app needs three things: a **scene** (the world container), a **camera** (the viewpoint), and a **renderer** (draws the scene, as seen by the camera, into a `<canvas>`).
+
+Replace the contents of `src/main.js`:
 
 ```js
-const scene = new THREE.Scene();
-const clock = new THREE.Clock();
+import * as THREE from "three";
+import "./style.css";
 
+const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x111111);
 
 const camera = new THREE.PerspectiveCamera(
-  75,                                          // field of view (degrees)
-  window.innerWidth / window.innerHeight,      // aspect ratio
-  0.1,                                         // near clipping plane
-  1000,                                        // far clipping plane
+  75, // field of view (degrees)
+  window.innerWidth / window.innerHeight, // aspect ratio
+  0.1, // near clipping plane
+  1000, // far clipping plane
 );
 
 camera.position.set(0, 8, 12);
@@ -128,18 +129,119 @@ camera.lookAt(0, 0, 0);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
+
+renderer.render(scene, camera);
 ```
 
-- **`THREE.Scene()`** creates the empty "world". `scene.background` just paints it dark gray instead of the default black-transparent.
-- **`THREE.Clock()`** is a stopwatch. We use it to measure how much time passed between animation frames, so movement speed doesn't depend on how fast your computer can run the loop (more on this in 4.6).
-- **`PerspectiveCamera`** mimics how human eyes/real cameras see — things farther away look smaller. The four numbers are:
-  - **field of view**: how wide an angle the camera can see, like a lens.
-  - **aspect ratio**: width ÷ height of the viewport, so things don't look stretched.
-  - **near/far**: anything closer than `0.1` or farther than `1000` units from the camera simply isn't drawn (this is a performance optimization).
-- **`camera.position.set(0, 8, 12)`** places the camera 8 units up and 12 units back, then `camera.lookAt(0, 0, 0)` points it at the origin — giving us a nice angled view down onto the floor, like an isometric arcade game.
-- **`WebGLRenderer`** does the actual drawing. `renderer.domElement` is a `<canvas>` tag it creates internally; `document.body.appendChild(...)` inserts that canvas into the page so we can see it.
+A couple of things worth understanding:
 
-### 4.3 Keyboard input
+- `PerspectiveCamera` mimics how eyes/real cameras see: farther things look smaller. The **near**/**far** values mean anything closer than `0.1` or farther than `1000` units simply won't be drawn — a performance guard.
+- `camera.position.set(0, 8, 12)` places the camera above and behind the origin; `camera.lookAt(0, 0, 0)` aims it at the origin, giving an angled arcade-style view.
+- `renderer.domElement` is a `<canvas>` the renderer creates internally — appending it to `document.body` is what actually puts pixels on the page.
+- `renderer.render(scene, camera)` draws one frame. We're calling it manually just once for now; Chapter 5 turns this into a real loop.
+
+**Test it:** save and check the browser. You should see a plain dark gray full-screen rectangle — that's `scene.background` being rendered. There's nothing *in* the scene yet, but this confirms the renderer, camera, and canvas sizing all work.
+
+---
+
+## Chapter 3 — Geometry + materials
+
+A visible 3D object (a **mesh**) is always `geometry` (the shape) + `material` (the surface look). Let's add a floor and a player cube.
+
+Add this **before** the `renderer.render(scene, camera)` line:
+
+```js
+// floor
+const floorGeometry = new THREE.PlaneGeometry(20, 20);
+const floorMaterial = new THREE.MeshBasicMaterial({ color: 0x333333 });
+const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+// player
+const playerGeometry = new THREE.BoxGeometry(1, 1, 1);
+const playerMaterial = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
+const player = new THREE.Mesh(playerGeometry, playerMaterial);
+player.position.y = 0.5;
+scene.add(player);
+```
+
+Notes:
+
+- `PlaneGeometry(20, 20)` is a flat 20×20 square that by default stands upright, facing the camera. `floor.rotation.x = -Math.PI / 2` rotates it -90° to lie flat. Three.js rotations are always in **radians**, not degrees (`Math.PI` radians = 180°).
+- `player.position.y = 0.5` lifts the cube up by half its height so it sits *on top of* the floor. Meshes are positioned by their **center**, not their bottom — forget this and half your cube pokes through the ground.
+- We're using `MeshBasicMaterial` for both, deliberately — it ignores lighting entirely and just shows a flat color. That's why we can see these shapes even though we haven't added any lights yet.
+- `scene.add(...)` is what actually places an object in the world — creating a mesh alone does nothing visible.
+
+**Test it:** you should now see a gray floor with a flat green cube sitting on it, viewed at an angle.
+
+---
+
+## Chapter 4 — Lighting
+
+`MeshBasicMaterial` ignores light, which is why our cube currently looks like a flat sticker instead of a 3D object. Materials that *do* react to light (like `MeshStandardMaterial`) render pure black with no lights present — so the two go hand in hand.
+
+Change the player's material to `MeshStandardMaterial`:
+
+```js
+const playerMaterial = new THREE.MeshStandardMaterial({ color: 0x00ff88 });
+```
+
+Then add two lights, still before `renderer.render(scene, camera)`:
+
+```js
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+scene.add(ambientLight);
+
+const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+directionalLight.position.set(5, 10, 5);
+scene.add(directionalLight);
+```
+
+- **`AmbientLight`** lights everything equally from every direction, with no shadows — like general room brightness. Without it, the unlit side of an object would be pure black.
+- **`DirectionalLight`** shines from one direction, like sunlight — parallel rays from effectively infinitely far away. Its `.position` (relative to the origin) determines the direction light travels, which is why the cube now looks like it has a lit side and a shaded side.
+- The second constructor argument on both is **intensity**.
+
+We're keeping the floor on `MeshBasicMaterial` — it's fine for a plain, evenly-lit surface and saves a bit of rendering cost.
+
+**Test it:** the player cube should now visibly have shading — a brighter face toward the light and a darker one away from it — instead of one flat color.
+
+---
+
+## Chapter 5 — Animation loop
+
+So far we call `renderer.render()` exactly once. A game needs to keep redrawing, ~60 times a second, updating things in between. That's the **animation loop**.
+
+Replace the single `renderer.render(scene, camera);` line at the bottom with:
+
+```js
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = clock.getDelta();
+  player.rotation.y += delta;
+
+  renderer.render(scene, camera);
+}
+
+animate();
+```
+
+- `requestAnimationFrame(animate)` asks the browser to call `animate` again right before the next screen repaint (~60fps). Calling it as the *first* line inside `animate` is what turns a single call into an ongoing loop — each run schedules the next one.
+- `THREE.Clock()` is a stopwatch; `clock.getDelta()` returns the seconds elapsed since it was last called (usually a tiny number, like `0.016`). We multiply movement/rotation by `delta` instead of a flat number — this is **delta-time movement**, and it keeps speed consistent regardless of how fast a given computer can run the loop. `5 * delta` later on will mean "5 units per *second*," not "5 units per *frame*."
+- `player.rotation.y += delta` is a **temporary** line just to prove the loop is alive — we'll remove it once we have real movement in Chapter 7.
+
+**Test it:** the player cube should now slowly and continuously spin in place. If it's spinning, your animation loop is working.
+
+---
+
+## Chapter 6 — Keyboard input
+
+Before moving the player, we need to know which keys are currently held down. The standard pattern: track key state in a plain object, updated by `keydown`/`keyup` listeners.
+
+Add this near the top of the file (after the renderer setup is fine):
 
 ```js
 const keys = {};
@@ -153,9 +255,183 @@ window.addEventListener("keyup", (event) => {
 });
 ```
 
-This is a very common pattern for game controls. Instead of reacting to a single keypress event, we maintain a `keys` object that's `true` while a key is held down, and `false` once released. So `keys["ArrowLeft"]` tells us at any instant whether the left arrow is currently being pressed. The render loop checks this every frame (see 4.6).
+`keys["ArrowLeft"]` will now be `true` for as long as the left arrow is held, and `false` otherwise. This is more useful for games than reacting to a single keypress event, since movement needs to continue *while a key is held*, not just once per press.
 
-### 4.4 Score tracking
+To confirm it's wired up before using it for real, add this temporarily inside `animate()`, right after `const delta = clock.getDelta();`:
+
+```js
+if (keys["ArrowLeft"] || keys["ArrowRight"]) {
+  console.log("arrow key held:", keys);
+}
+```
+
+**Test it:** open the console, hold the left or right arrow key, and watch `keys` get logged with the correct key set to `true`. Once confirmed, delete that temporary `console.log` block — we'll replace it with real movement next.
+
+---
+
+## Chapter 7 — Object movement
+
+Now let's actually move the player, and remove the placeholder spin from Chapter 5.
+
+In `animate()`, delete this line:
+
+```js
+player.rotation.y += delta;
+```
+
+And replace it (and the temporary console.log from Chapter 6, if you haven't already) with:
+
+```js
+if (keys["ArrowLeft"]) {
+  player.position.x -= 5 * delta;
+}
+
+if (keys["ArrowRight"]) {
+  player.position.x += 5 * delta;
+}
+```
+
+This moves the player 5 units per second along the x-axis (left is negative x, right is positive x) whenever the corresponding key is held — using `delta` again so the speed is consistent no matter the frame rate.
+
+**Test it:** hold the arrow keys and confirm the green cube actually slides left and right across the floor.
+
+---
+
+## Chapter 8 — Collision detection
+
+Let's add a single enemy cube and detect when the player touches it, using **bounding boxes** — the standard cheap way games check "did A touch B?".
+
+Add an enemy, before `renderer.render`/inside your objects section:
+
+```js
+// enemy (temporary — just one, for now)
+const enemyGeometry = new THREE.BoxGeometry(1, 1, 1);
+const enemyMaterial = new THREE.MeshStandardMaterial({ color: 0xff3333 });
+const enemy = new THREE.Mesh(enemyGeometry, enemyMaterial);
+enemy.position.set(3, 0.5, 0);
+scene.add(enemy);
+```
+
+Then add collision detection:
+
+```js
+const playerBox = new THREE.Box3();
+const enemyBox = new THREE.Box3();
+
+function checkCollisions() {
+  playerBox.setFromObject(player);
+  enemyBox.setFromObject(enemy);
+
+  if (playerBox.intersectsBox(enemyBox)) {
+    console.log("hit!");
+  }
+}
+```
+
+Call it inside `animate()`, after the movement code:
+
+```js
+checkCollisions();
+```
+
+- A `Box3` is an invisible box that tightly wraps a mesh. `setFromObject(...)` recalculates it every frame from the object's current position, so it stays accurate as things move.
+- `intersectsBox()` returns `true` if the two boxes overlap on all three axes at once — a fast approximation that doesn't need to know anything about the actual cube shape.
+
+**Test it:** use the arrow keys to drive the player cube into the red enemy cube. Watch the console spam `"hit!"` repeatedly while they overlap.
+
+---
+
+## Chapter 9 — Spawning objects
+
+One static enemy isn't a game. Let's spawn a continuous stream of them and have them move toward the player.
+
+Remove the single enemy block from Chapter 8 and replace it with:
+
+```js
+function createEnemy() {
+  const geometry = new THREE.BoxGeometry(1, 1, 1);
+  const material = new THREE.MeshStandardMaterial({ color: 0xff3333 });
+  const enemy = new THREE.Mesh(geometry, material);
+
+  enemy.position.set((Math.random() - 0.5) * 18, 0.5, -10);
+
+  scene.add(enemy);
+  return enemy;
+}
+
+const enemies = [];
+
+function spawnEnemy() {
+  const enemy = createEnemy();
+  enemies.push(enemy);
+}
+
+setInterval(spawnEnemy, 1000);
+```
+
+- `(Math.random() - 0.5) * 18` gives a random number between -9 and 9, spreading spawns across the 20-unit-wide floor.
+- Enemies spawn at `z = -10` — far from the camera (negative z is "into the screen").
+- `enemies` tracks every enemy currently alive, since we now need to move and collision-check *all* of them, not just one.
+- `setInterval(spawnEnemy, 1000)` calls `spawnEnemy` once per second.
+
+Now update `animate()` to move every enemy toward the player each frame (add this near the top of `animate`, alongside the player movement code):
+
+```js
+for (const enemy of enemies) {
+  enemy.position.z += 5 * delta;
+}
+```
+
+Finally, update `checkCollisions()` to loop over the array instead of a single enemy, and remove enemies on collision:
+
+```js
+function checkCollisions() {
+  playerBox.setFromObject(player);
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const enemy = enemies[i];
+    enemyBox.setFromObject(enemy);
+
+    if (playerBox.intersectsBox(enemyBox)) {
+      scene.remove(enemy);
+      enemies.splice(i, 1);
+      console.log("hit! score would go up here");
+    }
+  }
+}
+```
+
+Notice the loop runs **backwards** (`i` from `enemies.length - 1` down to `0`). We're calling `enemies.splice(i, 1)` inside the loop, which removes an item and shifts every later index down by one — looping forward would cause the item right after a removed one to get skipped. Looping backward avoids that entirely; it's worth memorizing any time you filter an array while iterating it.
+
+**Test it:** enemies should now spawn every second at random x positions and slide toward the camera. Dodge them with the arrow keys, or drive into one on purpose and watch it disappear with a console log.
+
+---
+
+## Chapter 10 — Game state / score
+
+Let's turn "hit! score would go up here" into an actual score, shown on screen. Game UI like this doesn't need to be 3D — plain HTML/CSS layered on top of the canvas is simpler.
+
+Add a score element to **`index.html`**, inside `<body>`, above the `<script>` tag:
+
+```html
+<div id="score">Score: 0</div>
+```
+
+Style it in **`src/style.css`**:
+
+```css
+#score {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  color: white;
+  font-family: sans-serif;
+  font-size: 24px;
+  z-index: 10;
+}
+```
+
+Add score tracking to `main.js`:
 
 ```js
 let score = 0;
@@ -169,214 +445,85 @@ function addPoint() {
 }
 ```
 
-Nothing 3D here — just plain DOM manipulation. `scoreElement` refers to the `<div id="score">` in [`index.html`](index.html), which is a regular HTML element sitting *on top of* the WebGL canvas (see `#score` in [`src/style.css`](src/style.css), which pins it to the top-left corner with `position: fixed`). This is a handy trick: your game UI (score, health bars, menus) doesn't have to be drawn in 3D — plain HTML/CSS on top of the canvas is usually simpler.
-
-### 4.5 Collision detection
+Then replace the `console.log("hit! ...")` line inside `checkCollisions()` with:
 
 ```js
-const playerBox = new THREE.Box3();
-const enemyBox = new THREE.Box3();
-
-function checkCollisions() {
-  playerBox.setFromObject(player);
-
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const enemy = enemies[i];
-    enemyBox.setFromObject(enemy);
-
-    if (playerBox.intersectsBox(enemyBox)) {
-      scene.remove(enemy);
-      enemies.splice(i, 1);
-      addPoint();
-    }
-  }
-}
+addPoint();
 ```
 
-A `THREE.Box3` is an invisible "bounding box" — the smallest axis-aligned box that fully contains a 3D object. `setFromObject(player)` recalculates that box every frame based on the player's current position. Two boxes `intersectsBox()` each other if they overlap in all three axes at once — this is the classic, cheap way games detect "did A touch B?" without doing expensive shape-by-shape math.
-
-Notice the loop runs **backwards** (`i = enemies.length - 1` down to `0`). This matters: we're calling `enemies.splice(i, 1)` inside the loop, which removes an item and shifts every later index down by one. If we looped forwards, removing an item would cause us to skip the next one. Looping backwards avoids that bug entirely — a pattern worth memorizing for any time you filter an array while iterating it.
-
-When a collision happens: the enemy mesh is removed from the `scene` (so it's no longer drawn) *and* from the `enemies` array (so we stop tracking/moving it), then the score goes up.
-
-### 4.6 The render loop (the heart of the game)
-
-```js
-function animate() {
-  requestAnimationFrame(animate);
-
-  const delta = clock.getDelta();
-  for (const enemy of enemies) {
-    enemy.position.z += 5 * delta;
-  }
-
-  if (keys["ArrowLeft"]) {
-    player.position.x -= 5 * delta;
-  }
-
-  if (keys["ArrowRight"]) {
-    player.position.x += 5 * delta;
-  }
-
-  checkCollisions();
-
-  renderer.render(scene, camera);
-}
-```
-
-`requestAnimationFrame(animate)` asks the browser to call `animate` again right before the next screen repaint — typically ~60 times per second. Calling it as the *first* line inside `animate` sets up a loop: each call schedules the next one.
-
-`clock.getDelta()` returns the number of seconds since the last time it was called — usually a tiny number like `0.016` (1/60th of a second). We multiply movement speeds by `delta` instead of using a fixed number every frame. This is called **delta-time movement**, and it's essential: without it, your game would run faster on a high-refresh-rate monitor and slower on a laggy computer, because you'd move the same *amount* every *frame* rather than every *second*. `5 * delta` means "move 5 units per second," regardless of frame rate.
-
-Each frame we:
-1. Move every enemy 5 units/second in `+z` (toward the camera/player).
-2. If the left or right arrow is held, move the player 5 units/second along `x`.
-3. Check for collisions.
-4. Ask the renderer to draw the current state of the scene from the camera's point of view.
-
-### 4.7 The floor
-
-```js
-const floorGeometry = new THREE.PlaneGeometry(20, 20);
-
-const floorMaterial = new THREE.MeshBasicMaterial({
-  color: 0x333333,
-});
-
-const floor = new THREE.Mesh(floorGeometry, floorMaterial);
-
-floor.rotation.x = -Math.PI / 2;
-
-scene.add(floor);
-```
-
-`PlaneGeometry(20, 20)` is a flat 20×20 square — but by default it's a flat square standing straight up, facing the camera, like a wall. `floor.rotation.x = -Math.PI / 2` rotates it -90° (in radians — Three.js always uses radians, not degrees) around the x-axis to lay it flat, like a floor.
-
-`MeshBasicMaterial` doesn't react to lights at all — it's just a flat, uniform color. That's fine for a plain floor. Compare this to the player and enemies below, which use `MeshStandardMaterial` and *do* respond to lighting (that's why they look like they have shading/depth, while the floor stays a flat gray).
-
-Finally, `scene.add(floor)` is what actually makes it appear — creating a mesh doesn't put it in the world by itself.
-
-### 4.8 The player
-
-```js
-const playerGeometry = new THREE.BoxGeometry(1, 1, 1);
-
-const playerMaterial = new THREE.MeshStandardMaterial({
-  color: 0x00ff88,
-});
-
-const player = new THREE.Mesh(playerGeometry, playerMaterial);
-
-player.position.y = 0.5;
-
-scene.add(player);
-```
-
-A simple 1×1×1 cube. `position.y = 0.5` lifts it up by half its height, so it sits *on top of* the floor (at `y = 0`) instead of being centered on it and poking half-way through the ground. This is a common gotcha: Three.js meshes are positioned by their *center*, not their bottom.
-
-### 4.9 Spawning enemies
-
-```js
-function createEnemy() {
-  const geometry = new THREE.BoxGeometry(1, 1, 1);
-
-  const material = new THREE.MeshStandardMaterial({
-    color: 0xff3333,
-  });
-
-  const enemy = new THREE.Mesh(geometry, material);
-
-  enemy.position.set((Math.random() - 0.5) * 18, 0.5, -10);
-
-  scene.add(enemy);
-
-  return enemy;
-}
-
-const enemies = [];
-function spawnEnemy() {
-  const enemy = createEnemy();
-  enemies.push(enemy);
-}
-setInterval(spawnEnemy, 1000);
-```
-
-`createEnemy()` builds a red cube identical in shape to the player, and places it at a random x position, at `z = -10` (far from the camera — remember, negative z is "into the screen"). `(Math.random() - 0.5) * 18` produces a random number between -9 and 9, spreading enemies across the width of the 20-unit-wide floor.
-
-`enemies` is the array that tracks every enemy currently alive; `checkCollisions()` and the movement loop in `animate()` both read from it. `setInterval(spawnEnemy, 1000)` calls `spawnEnemy` once every 1000ms (1 second) — that's the whole spawning system.
-
-### 4.10 Lighting
-
-```js
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
-scene.add(ambientLight);
-
-const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-directionalLight.position.set(5, 10, 5);
-scene.add(directionalLight);
-```
-
-- **`AmbientLight`** lights every object equally from every direction, with no shadows — it prevents the unlit sides of objects from being pure black. Think of it as "general room brightness."
-- **`DirectionalLight`** shines from one direction, like sunlight (it's infinitely far away and its rays are parallel, unlike a light bulb). Its `.position` combined with the scene's origin determines the direction the light travels, which is why the cubes look like they have a lit side and a shaded side.
-
-The second argument to both (`0.5` and `1`) is **intensity**.
-
-### 4.11 Kicking it off
-
-```js
-animate();
-```
-
-The very last line. Everything above it just *defines* things — nothing moves or renders until we actually call `animate()` once, which then keeps re-scheduling itself via `requestAnimationFrame`.
+**Test it:** a "Score: 0" label should appear in the top-left corner, fixed on screen. Every time you collide with an enemy, it should increment.
 
 ---
 
-## 5. Try it yourself: exercises
+## Chapter 11 — Basic cleanup
 
-Once you're comfortable reading the code, try these, roughly in order of difficulty:
+The game works — now let's tidy it up. Go through `src/main.js` and:
 
-1. **Change the colors.** Hex colors like `0x00ff88` are just `0xRRGGBB`. Try changing the player or enemy colors.
-2. **Speed things up.** Change the enemy movement speed (`5 * delta`) or the spawn rate (`setInterval(spawnEnemy, 1000)`).
-3. **Add a "game over" state.** If an enemy's `z` position passes the player without colliding, end the game (e.g. `alert("Game over!")` and stop calling `animate` again).
-4. **Add up/down movement**, or make the player able to jump (`ArrowUp`/`ArrowDown`, or spacebar with some simple gravity on `player.position.y`).
-5. **Vary the enemy shapes.** Swap `BoxGeometry` for `THREE.SphereGeometry(0.5, 16, 16)` for some enemies, chosen randomly in `createEnemy()`.
-6. **Increase difficulty over time.** Track elapsed time and gradually shrink the `setInterval` delay or increase enemy speed the longer the player survives.
-7. **Add sound effects** using the browser's built-in `Audio` API when a collision happens.
+1. **Remove any leftover debug code.** Double-check there's no stray `console.log` left over from Chapters 6 or 8.
+2. **Group related code together** in a sensible reading order: imports → scene/camera/renderer → input → score → collision detection → the animation loop → the floor → the player → enemy spawning → lighting → the final `animate()` call that kicks everything off.
+3. **Add short comments** above each section (`// floor`, `// player`, `// keyboard control`, etc.) so future-you (or a teammate) can scan the file quickly.
+4. **Double check magic numbers** — things like `5 * delta` (speed) and `1000` (spawn interval in ms) appear in a couple of places. For a project this small it's fine to leave them inline, but as an exercise, consider pulling them into named constants (`const PLAYER_SPEED = 5;`) so they're easy to tune from one place.
+
+At this point your `src/main.js` should read close to end-to-end the way it's described in [Chapter 1 → 10](#table-of-contents) above, combined into one file. Run `pnpm dev` one more time and play the whole game start to finish: move with the arrow keys, dodge or collide with spawning enemies, and watch your score climb.
+
+Commit it:
+
+```bash
+git add -A
+git commit -m "Chapter 11: cleanup"
+```
+
+You now have a complete, working Three.js game — and you built every piece of it by hand.
 
 ---
 
-## 6. Common errors and how to fix them
+## 🚀 Going further
+
+Once the base game works, try these, roughly in order of difficulty:
+
+1. **Change the colors.** Hex colors like `0x00ff88` are `0xRRGGBB`.
+2. **Tune the difficulty.** Adjust enemy speed (`5 * delta`) or spawn rate (`setInterval(spawnEnemy, 1000)`).
+3. **Add a "game over" state.** If an enemy's `z` passes the player without a collision, end the game (e.g. `alert("Game over!")` and stop calling `animate` again).
+4. **Add more movement.** Let the player move on `z` too, or add a jump using `ArrowUp`/spacebar with simple gravity on `player.position.y`.
+5. **Vary enemy shapes.** Swap `BoxGeometry` for `THREE.SphereGeometry(0.5, 16, 16)` for some enemies, chosen randomly in `createEnemy()`.
+6. **Ramp difficulty over time.** Gradually shrink the spawn interval or increase enemy speed the longer the player survives.
+7. **Add sound effects** with the browser's built-in `Audio` API on collision.
+8. **Split the file up.** Once `main.js` grows past this point, consider splitting it into modules (`scene.js`, `player.js`, `enemies.js`) that import from each other.
+
+---
+
+## 🛠 Troubleshooting
 
 | Symptom | Likely cause |
 |---|---|
-| Blank white/black page, nothing renders | Check the browser console (F12) for errors — a common one is calling `scene.add()` before the object exists, or a typo in an import. |
-| Objects appear pure black | You added a `MeshStandardMaterial` object but forgot to add any lights to the scene. |
-| Object looks like it's cut in half by the floor | Remember meshes are positioned by their center — lift them by half their height (`position.y = height / 2`). |
-| Movement feels frame-rate dependent / inconsistent | Make sure you're multiplying by `delta` from `clock.getDelta()`, not using a flat number per frame. |
-| `Cannot read properties of undefined` referencing `enemies` or `player` | Check the order objects are declared — in this file, `enemies` is declared *after* `animate()` is defined, but since `animate` itself only *runs* after `animate()` is called at the very bottom (by which point everything above it has executed), it works. If you restructure the file, keep this ordering in mind. |
-| Page keeps hot-reloading in a loop / feels laggy | Check you don't have more than one `requestAnimationFrame(animate)` loop running (e.g. from calling `animate()` twice). |
+| Blank white/black page, nothing renders | Check the browser console (F12) for errors — often a typo in an import, or `scene.add()` called on something that doesn't exist yet. |
+| Objects appear pure black | You're using `MeshStandardMaterial` (or similar) without any lights in the scene — see Chapter 4. |
+| Object looks like it's cut in half by the floor | Meshes are positioned by their center — lift them by half their height (`position.y = height / 2`). |
+| Movement feels frame-rate dependent / jerky | Make sure you're multiplying by `delta` from `clock.getDelta()`, not a flat number per frame — see Chapter 5. |
+| Removing items from `enemies` skips some collisions | Make sure the collision loop counts *backwards* (`for (let i = enemies.length - 1; i >= 0; i--)`) — see Chapter 9. |
+| Page keeps hot-reloading in a loop / feels laggy | Make sure `animate()` is only ever called once at the bottom of the file — calling it twice runs two overlapping loops. |
 
 ---
 
-## 7. Glossary
+## 📖 Glossary
 
 - **Scene** — the container for all 3D objects, lights, and cameras.
-- **Mesh** — a visible 3D object; combination of a Geometry (shape) and Material (appearance).
+- **Mesh** — a visible 3D object; a Geometry (shape) + a Material (appearance).
 - **Geometry** — the raw shape data (vertices/triangles) of a mesh.
-- **Material** — how a mesh's surface looks (color, whether it reacts to light, shininess, etc).
+- **Material** — how a mesh's surface looks (color, whether it reacts to light, shininess).
 - **Camera** — the viewpoint the scene is rendered from.
 - **Renderer** — draws the scene from the camera's perspective onto a `<canvas>`.
 - **Render loop** — a function that re-runs every animation frame to update and redraw the scene.
-- **Delta time** — the time elapsed since the last frame; used to make movement speed independent of frame rate.
-- **Bounding box** — an invisible box used to approximate an object's shape for cheap collision detection.
+- **Delta time** — seconds elapsed since the last frame; used to make movement speed independent of frame rate.
+- **Bounding box** — an invisible box approximating an object's shape, used for cheap collision detection.
 - **Radians vs. degrees** — Three.js rotations are always in radians. `Math.PI` radians = 180°.
 
 ---
 
-## 8. Where to go next
+## Where to go next
 
-- [Three.js official docs](https://threejs.org/docs/) — the reference for every class used here (and hundreds more).
-- [Three.js Journey](https://threejs-journey.com/) (some free content) and the [official examples](https://threejs.org/examples/) for inspiration.
+- [Three.js official docs](https://threejs.org/docs/) — the reference for every class used here, and hundreds more.
+- [Three.js examples](https://threejs.org/examples/) and [Three.js Journey](https://threejs-journey.com/) for inspiration.
 - [Discover three.js](https://discoverthreejs.com/) — a free, beginner-friendly book.
 - Try adding [`OrbitControls`](https://threejs.org/docs/#examples/en/controls/OrbitControls) so you can drag to rotate the camera around the scene while debugging.
 
