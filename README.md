@@ -2,19 +2,7 @@
 
 Welcome! This tutorial builds a tiny 3D dodge game with [Three.js](https://threejs.org/), a JavaScript library for drawing and animating 3D graphics in the browser using WebGL — one small piece at a time.
 
-You already know JavaScript. You've never touched Three.js. That's exactly who this is for.
-
-**The end result:** you control a green cube that moves left/right. Red enemy cubes spawn and slide toward you. Touch one and it disappears; your score goes up.
-
-## How this tutorial works
-
-Each chapter adds **one concept** to `src/main.js`. After every chapter you'll run the game and *see or test* the thing you just added, before moving on. Don't skip ahead — each chapter assumes the previous one's code is already in place.
-
-A few habits worth building as you go:
-
-- **Commit after each chapter.** Once a chapter's "test it" step works, run `git add -A && git commit -m "Chapter N: ..."`. If chapter N+1 breaks something, you can always look back at (or revert to) a working state.
-- **Keep the dev server running** the whole time (`pnpm dev`) — it hot-reloads on save, so you rarely need to manually refresh.
-- **Read the errors.** If the page goes blank, open the browser console (F12 or Cmd+Opt+I) first — Three.js usually tells you exactly what's wrong.
+This is for those who already know JavaScript but have never touched Three.js. We'll start with a blank page and end with a playable game, all in one file (`src/main.js`).
 
 ## Prerequisites
 
@@ -27,17 +15,24 @@ A few habits worth building as you go:
 
 ## Table of contents
 
-1. [Three.js setup](#chapter-1--threejs-setup)
-2. [Scene / camera / renderer](#chapter-2--scene--camera--renderer)
-3. [Geometry + materials](#chapter-3--geometry--materials)
-4. [Lighting](#chapter-4--lighting)
-5. [Animation loop](#chapter-5--animation-loop)
-6. [Keyboard input](#chapter-6--keyboard-input)
-7. [Object movement](#chapter-7--object-movement)
-8. [Collision detection](#chapter-8--collision-detection)
-9. [Spawning objects](#chapter-9--spawning-objects)
-10. [Game state / score](#chapter-10--game-state--score)
-11. [Basic cleanup](#chapter-11--basic-cleanup)
+- [🎮 Three.js Dodge Game — A Step-by-Step Tutorial](#-threejs-dodge-game--a-step-by-step-tutorial)
+  - [Prerequisites](#prerequisites)
+  - [Table of contents](#table-of-contents)
+  - [Chapter 1 — Three.js setup](#chapter-1--threejs-setup)
+  - [Chapter 2 — Scene / camera / renderer](#chapter-2--scene--camera--renderer)
+  - [Chapter 3 — Geometry + materials](#chapter-3--geometry--materials)
+  - [Chapter 4 — Lighting](#chapter-4--lighting)
+  - [Chapter 5 — Animation loop](#chapter-5--animation-loop)
+  - [Chapter 6 — Keyboard input](#chapter-6--keyboard-input)
+  - [Chapter 7 — Object movement](#chapter-7--object-movement)
+  - [Chapter 8 — Collision detection](#chapter-8--collision-detection)
+  - [Chapter 9 — Spawning objects](#chapter-9--spawning-objects)
+  - [Chapter 10 — Game state / score](#chapter-10--game-state--score)
+  - [Chapter 11 — Basic cleanup](#chapter-11--basic-cleanup)
+  - [🚀 Going further](#-going-further)
+  - [🛠 Troubleshooting](#-troubleshooting)
+  - [📖 Glossary](#-glossary)
+  - [Where to go next](#where-to-go-next)
 
 Then: [exercises](#-going-further), [troubleshooting](#-troubleshooting), [glossary](#-glossary).
 
@@ -494,14 +489,14 @@ Once the base game works, try these, roughly in order of difficulty:
 
 ## 🛠 Troubleshooting
 
-| Symptom | Likely cause |
-|---|---|
-| Blank white/black page, nothing renders | Check the browser console (F12) for errors — often a typo in an import, or `scene.add()` called on something that doesn't exist yet. |
-| Objects appear pure black | You're using `MeshStandardMaterial` (or similar) without any lights in the scene — see Chapter 4. |
-| Object looks like it's cut in half by the floor | Meshes are positioned by their center — lift them by half their height (`position.y = height / 2`). |
-| Movement feels frame-rate dependent / jerky | Make sure you're multiplying by `delta` from `clock.getDelta()`, not a flat number per frame — see Chapter 5. |
-| Removing items from `enemies` skips some collisions | Make sure the collision loop counts *backwards* (`for (let i = enemies.length - 1; i >= 0; i--)`) — see Chapter 9. |
-| Page keeps hot-reloading in a loop / feels laggy | Make sure `animate()` is only ever called once at the bottom of the file — calling it twice runs two overlapping loops. |
+| Symptom                                             | Likely cause                                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Blank white/black page, nothing renders             | Check the browser console (F12) for errors — often a typo in an import, or `scene.add()` called on something that doesn't exist yet. |
+| Objects appear pure black                           | You're using `MeshStandardMaterial` (or similar) without any lights in the scene — see Chapter 4.                                    |
+| Object looks like it's cut in half by the floor     | Meshes are positioned by their center — lift them by half their height (`position.y = height / 2`).                                  |
+| Movement feels frame-rate dependent / jerky         | Make sure you're multiplying by `delta` from `clock.getDelta()`, not a flat number per frame — see Chapter 5.                        |
+| Removing items from `enemies` skips some collisions | Make sure the collision loop counts *backwards* (`for (let i = enemies.length - 1; i >= 0; i--)`) — see Chapter 9.                   |
+| Page keeps hot-reloading in a loop / feels laggy    | Make sure `animate()` is only ever called once at the bottom of the file — calling it twice runs two overlapping loops.              |
 
 ---
 
