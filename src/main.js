@@ -37,6 +37,9 @@ const BATTERY_DRAIN = 1; // per second while on
 const BATTERY_REGEN = 3; // per second while off
 const CATCH_DISTANCE = 1.0;
 
+const GUN_RANGE = 12;
+const GUN_COOLDOWN = 0.4; // seconds between shots
+
 // ---------------------------------------------------------------------------
 // dom
 // ---------------------------------------------------------------------------
@@ -90,7 +93,7 @@ window.addEventListener("resize", () => {
 // ---------------------------------------------------------------------------
 
 const maze = generateMaze(MAZE_COLS, MAZE_ROWS);
-const { mesh: wallMesh, wallBoxes } = buildMazeMeshes(maze, CELL_SIZE);
+const { mesh: wallMesh, wallBoxes, wallMeshes } = buildMazeMeshes(maze, CELL_SIZE);
 scene.add(wallMesh);
 
 const floorGeometry = new THREE.PlaneGeometry(
@@ -214,6 +217,97 @@ flashlight.visible = false;
 scene.add(camera);
 
 // ---------------------------------------------------------------------------
+// gun (viewmodel + firing)
+// ---------------------------------------------------------------------------
+
+const gunGroup = new THREE.Group();
+gunGroup.position.set(0.32, -0.28, -0.6);
+camera.add(gunGroup);
+
+const gunMaterial = new THREE.MeshStandardMaterial({
+  color: 0x1c1c1e,
+  roughness: 0.5,
+  metalness: 0.6,
+});
+const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.42), gunMaterial);
+const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 8), gunMaterial);
+gunBarrel.rotation.x = Math.PI / 2;
+gunBarrel.position.set(0, 0.02, -0.32);
+const gunGrip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 0.08), gunMaterial);
+gunGrip.position.set(0, -0.11, 0.12);
+gunGroup.add(gunBody, gunBarrel, gunGrip);
+
+const muzzleFlash = new THREE.PointLight(0xfff2b0, 0, 4);
+muzzleFlash.position.set(0, 0.02, -0.44);
+gunGroup.add(muzzleFlash);
+
+let gunCooldown = 0;
+const raycaster = new THREE.Raycaster();
+const shootDir = new THREE.Vector3();
+const screenCenter = new THREE.Vector2(0, 0);
+
+// small debris burst where a wall gets blown out.
+const debrisGeometry = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+const debrisMaterial = new THREE.MeshStandardMaterial({ color: 0x2a221c, roughness: 1 });
+const debrisChunks = [];
+
+function spawnDebris(position) {
+  for (let i = 0; i < 8; i++) {
+    const chunk = new THREE.Mesh(debrisGeometry, debrisMaterial);
+    chunk.position.copy(position);
+    chunk.scale.setScalar(0.4 + Math.random() * 0.8);
+    chunk.userData.velocity = new THREE.Vector3(
+      (Math.random() - 0.5) * 4,
+      Math.random() * 3 + 1,
+      (Math.random() - 0.5) * 4,
+    );
+    chunk.userData.life = 0.8 + Math.random() * 0.4;
+    scene.add(chunk);
+    debrisChunks.push(chunk);
+  }
+}
+
+function updateDebris(delta) {
+  for (let i = debrisChunks.length - 1; i >= 0; i--) {
+    const chunk = debrisChunks[i];
+    chunk.userData.velocity.y -= 9.8 * delta;
+    chunk.position.addScaledVector(chunk.userData.velocity, delta);
+    chunk.rotation.x += delta * 4;
+    chunk.rotation.y += delta * 3;
+    chunk.userData.life -= delta;
+    if (chunk.userData.life <= 0 || chunk.position.y < 0) {
+      scene.remove(chunk);
+      debrisChunks.splice(i, 1);
+    }
+  }
+}
+
+function fireGun() {
+  if (gunCooldown > 0) return;
+  gunCooldown = GUN_COOLDOWN;
+
+  audio.gunshot();
+  muzzleFlash.intensity = 6;
+  gunGroup.position.z += 0.08; // recoil kick
+
+  raycaster.setFromCamera(screenCenter, camera);
+  raycaster.far = GUN_RANGE;
+  const hits = raycaster.intersectObjects(wallMeshes, false);
+  if (hits.length > 0) {
+    const hit = hits[0];
+    spawnDebris(hit.point);
+    breakWall(wallMeshes, wallBoxes, hit.object);
+    audio.wallBreak();
+  }
+}
+
+window.addEventListener("mousedown", (e) => {
+  if (e.button !== 0) return;
+  if (!started || gameOver || gameWon || !controls.isLocked) return;
+  fireGun();
+});
+
+// ---------------------------------------------------------------------------
 // monster
 // ---------------------------------------------------------------------------
 
@@ -327,6 +421,7 @@ function animate() {
   if (started && !gameOver && !gameWon && controls.isLocked) {
     updatePlayer(delta);
     updateFlashlight(delta);
+    updateGun(delta);
     monster.update(delta, playerObject.position);
     checkGameEvents();
     minimap.update(
@@ -338,9 +433,16 @@ function animate() {
       pagesCollected >= TOTAL_PAGES,
     );
   }
+  updateDebris(delta);
 
   updateHud();
   renderer.render(scene, camera);
+}
+
+function updateGun(delta) {
+  if (gunCooldown > 0) gunCooldown = Math.max(0, gunCooldown - delta);
+  muzzleFlash.intensity = Math.max(0, muzzleFlash.intensity - delta * 30);
+  gunGroup.position.z = THREE.MathUtils.lerp(gunGroup.position.z, -0.6, delta * 12);
 }
 
 function updatePlayer(delta) {
