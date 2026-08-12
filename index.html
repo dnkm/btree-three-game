@@ -3,11 +3,54 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Three.js Game</title>
+    <title>Dark Halls</title>
   </head>
 
   <body>
-    <div id="score">Score: 0</div>
+    <div id="vignette"></div>
+    <div id="crosshair"></div>
+
+    <div id="hud">
+      <div id="pages">Pages: 0 / 5</div>
+      <div class="meter">
+        <span class="meter-label">Battery</span>
+        <div class="meter-track"><div id="battery-fill" class="meter-fill battery"></div></div>
+      </div>
+      <div class="meter">
+        <span class="meter-label">Stamina</span>
+        <div class="meter-track"><div id="stamina-fill" class="meter-fill stamina"></div></div>
+      </div>
+    </div>
+
+    <div id="prompt"></div>
+
+    <div id="minimap-wrap">
+      <canvas id="minimap"></canvas>
+    </div>
+
+    <div id="start-screen" class="overlay">
+      <h1>DARK HALLS</h1>
+      <p class="tagline">Something is in the maze with you.</p>
+      <ul class="instructions">
+        <li><b>WASD</b> / arrows &mdash; move &nbsp; <b>mouse</b> &mdash; look</li>
+        <li><b>Shift</b> &mdash; sprint &nbsp; <b>F</b> &mdash; flashlight</li>
+        <li>Find all <b>5 pages</b>, then reach the glowing exit.</li>
+        <li>Do not let it catch you.</li>
+      </ul>
+      <button id="start-button">Click to Begin</button>
+    </div>
+
+    <div id="death-screen" class="overlay hidden">
+      <h1 class="death-title">YOU DIED</h1>
+      <p id="death-reason"></p>
+      <button id="restart-button-death">Try Again</button>
+    </div>
+
+    <div id="win-screen" class="overlay hidden">
+      <h1 class="win-title">YOU ESCAPED</h1>
+      <p>You made it out of the dark halls.</p>
+      <button id="restart-button-win">Play Again</button>
+    </div>
 
     <script type="module" src="/src/main.js"></script>
   </body>
