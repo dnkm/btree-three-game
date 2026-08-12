@@ -292,12 +292,16 @@ function fireGun() {
 
   raycaster.setFromCamera(screenCenter, camera);
   raycaster.far = GUN_RANGE;
-  const hits = raycaster.intersectObjects(wallMeshes, false);
+  const hits = raycaster.intersectObjects([monster.body, ...wallMeshes], false);
   if (hits.length > 0) {
     const hit = hits[0];
-    spawnDebris(hit.point);
-    breakWall(wallMeshes, wallBoxes, hit.object);
-    audio.wallBreak();
+    if (hit.object === monster.body) {
+      monster.stun(1.4);
+    } else {
+      spawnDebris(hit.point);
+      breakWall(maze, wallMeshes, wallBoxes, hit.object);
+      audio.wallBreak();
+    }
   }
 }
 
@@ -311,7 +315,7 @@ window.addEventListener("mousedown", (e) => {
 // monster
 // ---------------------------------------------------------------------------
 
-const monster = new Monster(maze, CELL_SIZE, monsterSpawn);
+const monster = new Monster(maze, CELL_SIZE, monsterSpawn, wallBoxes);
 scene.add(monster.group);
 
 // ---------------------------------------------------------------------------
@@ -431,6 +435,7 @@ function animate() {
       exitCell,
       exitPos,
       pagesCollected >= TOTAL_PAGES,
+      monster.position,
     );
   }
   updateDebris(delta);
@@ -554,7 +559,7 @@ function checkGameEvents() {
 
   // monster
   const dist = monster.distanceTo(playerObject.position);
-  if (dist < CATCH_DISTANCE) {
+  if (dist < CATCH_DISTANCE && !monster.stunned) {
     endGame(false, "It found you.");
   }
 

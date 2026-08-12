@@ -169,11 +169,16 @@ export function buildMazeMeshes(maze, cellSize, { wallHeight = 3.2, wallThicknes
 
   const half = cellSize / 2;
 
-  function addWall(cx, cz, sx, sz) {
+  // `owner`/`dir` record which cell+direction this wall segment represents
+  // in `maze.cells`, so breakWall() can flip the logical maze open too -
+  // that's what keeps the minimap and monster pathfinding in sync.
+  function addWall(cx, cz, sx, sz, owner, dir) {
     const geo = new THREE.BoxGeometry(sx, wallHeight, sz);
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(cx, wallHeight / 2, cz);
     mesh.receiveShadow = true;
+    mesh.userData.owner = owner;
+    mesh.userData.dir = dir;
     group.add(mesh);
     wallMeshes.push(mesh);
 
@@ -189,25 +194,47 @@ export function buildMazeMeshes(maze, cellSize, { wallHeight = 3.2, wallThicknes
     for (let c = 0; c < maze.cols; c++) {
       const cell = maze.cells[r][c];
       const center = cellToWorld(maze, c, r, cellSize);
+      const owner = { col: c, row: r };
 
-      if (cell.N) addWall(center.x, center.z - half, cellSize + wallThickness, wallThickness);
-      if (cell.W) addWall(center.x - half, center.z, wallThickness, cellSize + wallThickness);
+      if (cell.N)
+        addWall(center.x, center.z - half, cellSize + wallThickness, wallThickness, owner, "N");
+      if (cell.W)
+        addWall(center.x - half, center.z, wallThickness, cellSize + wallThickness, owner, "W");
       if (r === maze.rows - 1 && cell.S)
-        addWall(center.x, center.z + half, cellSize + wallThickness, wallThickness);
+        addWall(center.x, center.z + half, cellSize + wallThickness, wallThickness, owner, "S");
       if (c === maze.cols - 1 && cell.E)
-        addWall(center.x + half, center.z, wallThickness, cellSize + wallThickness);
+        addWall(center.x + half, center.z, wallThickness, cellSize + wallThickness, owner, "E");
     }
   }
 
   return { mesh: group, wallBoxes, wallMeshes };
 }
 
-// Removes one wall segment from both the scene and the collision list, given
-// a mesh from `wallMeshes` (e.g. one hit by a raycast). Returns true if the
-// wall was found and removed.
-export function breakWall(wallMeshes, wallBoxes, mesh) {
+const OPPOSITE_DIR = { N: "S", S: "N", E: "W", W: "E" };
+const DIR_OFFSET = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+
+// Removes one wall segment from the scene, the collision list, and the
+// logical maze (`maze.cells`) itself, given a mesh from `wallMeshes` (e.g.
+// one hit by a raycast). Clearing the logical wall too is what makes the
+// minimap redraw without it and lets the monster's BFS pathfind through the
+// new gap. Returns true if the wall was found and removed.
+export function breakWall(maze, wallMeshes, wallBoxes, mesh) {
   const i = wallMeshes.indexOf(mesh);
   if (i === -1) return false;
+
+  const { owner, dir } = mesh.userData;
+  if (owner && dir) {
+    maze.cells[owner.row][owner.col][dir] = false;
+
+    // interior walls are shared with a neighboring cell - clear its mirror
+    // flag too, or pathfinding would see the gap from only one side.
+    const [dc, dr] = DIR_OFFSET[dir];
+    const nc = owner.col + dc;
+    const nr = owner.row + dr;
+    if (nc >= 0 && nc < maze.cols && nr >= 0 && nr < maze.rows) {
+      maze.cells[nr][nc][OPPOSITE_DIR[dir]] = false;
+    }
+  }
 
   mesh.geometry.dispose();
   mesh.parent?.remove(mesh);
